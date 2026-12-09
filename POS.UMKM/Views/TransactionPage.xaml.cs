@@ -166,15 +166,18 @@ public sealed partial class TransactionPage : UserControl
             var detail = ViewUi.Text($"{item.Quantity} × {Receipt.Rupiah(item.Product.Price)}", 12, "MutedBrush");
             var title = ViewUi.Split(ViewUi.Text(item.Product.Name, 14, strong: true),
                 ViewUi.Text(Receipt.Rupiah(item.Subtotal), 14, strong: true));
-            var buttons = ViewUi.Row(
+            var quantityButtons = ViewUi.Row(
                 ViewUi.Button("−", (_, _) => ChangeQuantity(index, -1)),
-                ViewUi.Button("+", (_, _) => ChangeQuantity(index, 1)),
-                ViewUi.Button(item.DiscountPerUnit == 0 ? "Diskon" : $"−{Receipt.Rupiah(item.DiscountPerUnit)}/unit",
-                    async (_, _) => await EditItemAsync(index)),
+                ViewUi.Button("+", (_, _) => ChangeQuantity(index, 1)));
+            var actions = ViewUi.Split(quantityButtons,
                 ViewUi.Button("Hapus", (_, _) => { cart.Remove(index); RefreshCart(); }));
+            var discountLabel = item.DiscountPerUnit == 0 ? "Diskon" : $"−{Receipt.Rupiah(item.DiscountPerUnit)}/unit";
+            var discountButton = ViewUi.Button(discountLabel, async (_, _) => await EditItemAsync(index));
+            discountButton.Content = new TextBlock { Text = discountLabel, TextWrapping = TextWrapping.Wrap };
+            discountButton.HorizontalAlignment = HorizontalAlignment.Stretch;
             CartRows.Children.Add(new Border
             {
-                Child = ViewUi.Stack(5, title, detail, buttons), Padding = new Thickness(0, 5, 0, 8),
+                Child = ViewUi.Stack(5, title, detail, actions, discountButton), Padding = new Thickness(0, 5, 0, 8),
                 BorderBrush = ViewUi.Brush("LineBrush"), BorderThickness = new Thickness(0, 0, 0, 1)
             });
         }
