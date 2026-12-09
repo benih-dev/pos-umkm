@@ -46,7 +46,7 @@ public sealed partial class ReportPage : UserControl
         foreach (var sale in report.Sales)
         {
             var label = ViewUi.Stack(4, ViewUi.Text($"Transaksi #{sale.Id}", strong: true),
-                ViewUi.Text(sale.SoldAt.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture), 12, "MutedBrush"));
+                ViewUi.Text(sale.SoldAt.ToString("HH:mm", CultureInfo.InvariantCulture), 12, "MutedBrush"));
             var amount = ViewUi.Text(Receipt.Rupiah(sale.Total), 15, "BrandBrush", true);
             amount.VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center;
             History.Children.Add(ViewUi.Card(ViewUi.Split(label, ViewUi.Row(amount,

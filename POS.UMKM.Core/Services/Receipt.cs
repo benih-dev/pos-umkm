@@ -15,7 +15,7 @@ public static class Receipt
         var receipt = new StringBuilder()
             .AppendLine(sale.StoreName)
             .AppendLine($"Struk #{sale.Id}")
-            .AppendLine(sale.SoldAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm", Indonesian))
+            .AppendLine(sale.SoldAt.ToString("dd MMM yyyy, HH':'mm", Indonesian))
             .AppendLine("--------------------------------");
         foreach (var line in sale.Lines)
         {

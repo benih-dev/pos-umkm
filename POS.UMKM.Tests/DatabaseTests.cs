@@ -25,6 +25,8 @@ public sealed class DatabaseTests : IDisposable
         Assert.Equal(new ProductRank(product.Name, 2), Assert.Single(report.BestSellers));
         Assert.Equal(sale.Id, Assert.Single(report.Sales).Id);
         Assert.Equal(sale.Lines[0], Assert.Single(db.GetSale(sale.Id)!.Lines));
+        Assert.True(time.EqualsExact(report.Sales[0].SoldAt));
+        Assert.Contains("08 Jun 2026, 00:30", Receipt.Format(db.GetSale(sale.Id)!));
         Assert.DoesNotContain(db.GetProducts(), p => p.Id == product.Id);
     }
 
