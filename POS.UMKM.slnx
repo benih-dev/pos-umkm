@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="POS.UMKM.Core/POS.UMKM.Core.csproj" />
+  <Project Path="POS.UMKM.Tests/POS.UMKM.Tests.csproj" />
+  <Project Path="POS.UMKM/POS.UMKM.csproj" />
+</Solution>

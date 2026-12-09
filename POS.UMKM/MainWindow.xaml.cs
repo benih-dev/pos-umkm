@@ -1,0 +1,59 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using PosUmkm.Core.Services;
+using PosUmkm.Services;
+using PosUmkm.ViewModels;
+using PosUmkm.Views;
+using Windows.Graphics;
+
+namespace PosUmkm;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly DatabaseService database;
+    private readonly CashierViewModel cart = new();
+    private readonly DesktopServices desktop;
+
+    public MainWindow(DatabaseService database)
+    {
+        this.database = database;
+        InitializeComponent();
+        Title = "POS UMKM";
+        AppWindow.Resize(new SizeInt32(1260, 790));
+        desktop = new DesktopServices(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        Root.Loaded += Start;
+    }
+
+    private async void Start(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= Start;
+        try
+        {
+            database.Initialize();
+            Navigation.SelectedIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            await desktop.MessageAsync(Root.XamlRoot, "POS UMKM tidak dapat dibuka", ex.Message);
+        }
+    }
+
+    private async void Navigate(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            PageHost.Content = Navigation.SelectedIndex switch
+            {
+                0 => new TransactionPage(database, desktop, cart),
+                1 => new ProductPage(database, desktop),
+                2 => new ReportPage(database, desktop),
+                3 => new SettingsPage(database, desktop, cart),
+                _ => null
+            };
+        }
+        catch (Exception ex)
+        {
+            await desktop.MessageAsync(Root.XamlRoot, "Tidak dapat membuka halaman", ex.Message);
+        }
+    }
+}

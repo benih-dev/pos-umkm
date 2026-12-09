@@ -1,0 +1,21 @@
+<UserControl
+    x:Class="PosUmkm.Views.ProductPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="26,22,26,24" RowSpacing="17">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Spacing="4">
+                <TextBlock Text="KATALOG TOKO" Foreground="{StaticResource BrandBrush}" FontSize="11" FontWeight="Bold" CharacterSpacing="160"/>
+                <TextBlock Text="Produk" Foreground="{StaticResource InkBrush}" FontSize="34" FontWeight="SemiBold"/>
+                <TextBlock Text="Kelola nama, harga, kategori, foto, dan barcode produk." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="Tambah produk" Click="Add" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center"/>
+        </Grid>
+        <TextBox Grid.Row="1" x:Name="Search" PlaceholderText="Cari nama, kategori, atau barcode…" TextChanged="Filter" MinHeight="40"/>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Rows" Spacing="8"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

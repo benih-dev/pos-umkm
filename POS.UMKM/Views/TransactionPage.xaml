@@ -1,0 +1,114 @@
+<UserControl
+    x:Class="PosUmkm.Views.TransactionPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="26,22,26,24" RowSpacing="19">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Spacing="4">
+                <TextBlock Text="TRANSAKSI BARU" Foreground="{StaticResource BrandBrush}" FontSize="11" FontWeight="Bold" CharacterSpacing="160"/>
+                <TextBlock Text="Kasir" Foreground="{StaticResource InkBrush}" FontSize="34" FontWeight="SemiBold"/>
+                <TextBlock Text="Pilih produk untuk memulai transaksi." Foreground="{StaticResource MutedBrush}"/>
+            </StackPanel>
+            <Border Grid.Column="1" VerticalAlignment="Center" Background="White" BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1" CornerRadius="9" Padding="12,8">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Image x:Name="StoreLogo" Width="25" Height="25" Visibility="Collapsed"/>
+                    <TextBlock x:Name="StoreName" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Grid Grid.Row="1" ColumnSpacing="18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="330"/>
+            </Grid.ColumnDefinitions>
+            <Grid RowSpacing="14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="Search" PlaceholderText="Cari nama, kategori, atau scan barcode…" MinHeight="40"
+                             TextChanged="Filter" KeyDown="ScanEnter" AutomationProperties.Name="Cari produk atau scan barcode"/>
+                    <Button Grid.Column="1" Content="Scan gambar" Click="ScanImage" MinHeight="40" ToolTipService.ToolTip="Baca barcode dari foto"/>
+                </Grid>
+                <StackPanel Grid.Row="1" Spacing="4">
+                    <TextBlock x:Name="SearchStatus" Foreground="#9E3825" Visibility="Collapsed" TextWrapping="Wrap"/>
+                    <Grid>
+                        <TextBlock Text="Daftar produk" Foreground="{StaticResource InkBrush}" FontSize="19" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ProductCount" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <ItemsRepeater x:Name="Products">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="168" MinItemHeight="151" MinColumnSpacing="10" MinRowSpacing="10"
+                                               ItemsStretch="Fill" MaximumRowsOrColumns="4"/>
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate>
+                                <Button Click="AddProduct" Tag="{Binding}" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}"
+                                        Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="12">
+                                    <StackPanel Spacing="8" Padding="12">
+                                        <Border Background="{Binding TileBrush}" CornerRadius="8" Height="51">
+                                            <Grid>
+                                                <FontIcon Glyph="{Binding Glyph}" Foreground="{StaticResource BrandBrush}" FontSize="20" HorizontalAlignment="Center"/>
+                                                <Image Source="{Binding Photo}" Stretch="UniformToFill" Width="120" Height="51" HorizontalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <TextBlock Text="{Binding Category}" Foreground="{StaticResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource InkBrush}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Price}" Foreground="{StaticResource BrandBrush}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
+            </Grid>
+            <Border Grid.Column="1" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="14" Padding="17">
+                <Grid RowSpacing="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Keranjang" Foreground="{StaticResource InkBrush}" FontSize="21" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="CartCount" Foreground="{StaticResource MutedBrush}"/>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="CartRows" Spacing="8"/>
+                    </ScrollViewer>
+                    <StackPanel Grid.Row="2" Spacing="10">
+                        <Border Height="1" Background="{StaticResource LineBrush}"/>
+                        <Grid>
+                            <TextBlock Text="Subtotal" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock x:Name="Subtotal" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Grid ColumnSpacing="4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="Diskon transaksi" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" x:Name="Discount" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Content="Ubah" Click="EditDiscount" x:Name="DiscountButton" Padding="7,3"/>
+                        </Grid>
+                        <Grid>
+                            <TextBlock Text="Total bayar" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="Total" HorizontalAlignment="Right" FontSize="24" FontWeight="Bold" Foreground="{StaticResource BrandBrush}"/>
+                        </Grid>
+                        <Button x:Name="PayButton" Content="Bayar" Click="Pay" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="46"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
