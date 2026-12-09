@@ -18,6 +18,9 @@ public class CheckoutTests
         Assert.Equal(26_000, sale.Lines[0].Subtotal);
         Assert.Contains("Diskon/satuan: Rp2.000", Receipt.Format(sale));
         Assert.Contains("Struk #7", Receipt.Format(sale));
+        Assert.Contains("Harga awal/satuan: Rp15.000", Receipt.Format(sale));
+        Assert.Contains("2 x Rp13.000 = Rp26.000", Receipt.Format(sale));
+        Assert.Contains("1 x Rp15.000 = Rp15.000", Receipt.Format(sale));
     }
 
     [Fact]

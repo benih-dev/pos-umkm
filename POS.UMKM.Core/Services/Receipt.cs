@@ -19,10 +19,11 @@ public static class Receipt
             .AppendLine("--------------------------------");
         foreach (var line in sale.Lines)
         {
-            receipt.AppendLine(line.Name)
-                .AppendLine($"{line.Quantity} x {Rupiah(line.UnitPrice)} = {Rupiah(line.Subtotal)}");
+            receipt.AppendLine(line.Name);
             if (line.DiscountPerUnit != 0)
-                receipt.AppendLine($"Diskon/satuan: {Rupiah(line.DiscountPerUnit)}");
+                receipt.AppendLine($"Harga awal/satuan: {Rupiah(line.UnitPrice)}")
+                    .AppendLine($"Diskon/satuan: {Rupiah(line.DiscountPerUnit)}");
+            receipt.AppendLine($"{line.Quantity} x {Rupiah(line.UnitPrice - line.DiscountPerUnit)} = {Rupiah(line.Subtotal)}");
         }
         return receipt.AppendLine("--------------------------------")
             .AppendLine($"Diskon transaksi: {Rupiah(sale.CartDiscount)}")
