@@ -36,7 +36,7 @@ public sealed partial class TransactionPage : UserControl
         Unloaded += (_, _) =>
         {
             flow.InvalidateScan();
-            ScanImageButton.IsEnabled = true;
+            RefreshScanAndPayButtons();
         };
         RefreshProducts();
         RefreshCart();
@@ -108,7 +108,7 @@ public sealed partial class TransactionPage : UserControl
         if (!IsLoaded || !ownsPage(this) || !flow.TryStartScan(out long token))
             return;
 
-        ScanImageButton.IsEnabled = false;
+        RefreshScanAndPayButtons();
         string? barcode;
         try
         {
@@ -130,7 +130,7 @@ public sealed partial class TransactionPage : UserControl
         if (!flow.TryFinishScan(token) || !IsLoaded || !ownsPage(this))
             return false;
 
-        ScanImageButton.IsEnabled = true;
+        RefreshScanAndPayButtons();
         return true;
     }
 
@@ -213,7 +213,14 @@ public sealed partial class TransactionPage : UserControl
         Subtotal.Text = Receipt.Rupiah(cart.Subtotal);
         Discount.Text = Receipt.Rupiah(cart.Discount);
         Total.Text = Receipt.Rupiah(cart.Total);
-        PayButton.IsEnabled = DiscountButton.IsEnabled = cart.Items.Count != 0;
+        DiscountButton.IsEnabled = cart.Items.Count != 0;
+        RefreshScanAndPayButtons();
+    }
+
+    private void RefreshScanAndPayButtons()
+    {
+        ScanImageButton.IsEnabled = !flow.IsScanPending && !flow.IsPaymentOpen;
+        PayButton.IsEnabled = ScanImageButton.IsEnabled && cart.Items.Count != 0;
     }
 
     private async void ChangeQuantity(int index, int change)
@@ -256,7 +263,21 @@ public sealed partial class TransactionPage : UserControl
 
     private async void Pay(object sender, RoutedEventArgs e)
     {
-        var total = cart.Total;
+        if (!IsLoaded || !ownsPage(this) || flow.TryBeginPayment(cart.Items, cart.Discount) is not { } payment)
+            return;
+
+        RefreshScanAndPayButtons();
+        try { await PayAsync(payment); }
+        finally
+        {
+            flow.EndPayment();
+            RefreshScanAndPayButtons();
+        }
+    }
+
+    private async Task PayAsync(PaymentSnapshot payment)
+    {
+        var total = payment.Total;
         var cash = ViewUi.Money("Uang tunai diterima (Rp)");
         var change = ViewUi.Text("—", 21, "BrandBrush", true);
         var error = ViewUi.Text("", 13, "MutedBrush");
@@ -279,7 +300,7 @@ public sealed partial class TransactionPage : UserControl
         {
             try
             {
-                sale = database.RecordSale(cart.Items, cart.Discount, ViewUi.ReadMoney(cash, "Uang tunai"),
+                sale = database.RecordSale(payment.Items, payment.Discount, ViewUi.ReadMoney(cash, "Uang tunai"),
                     DateTimeOffset.Now, requireUnchangedPrices: true);
             }
             catch (Exception ex) { args.Cancel = true; error.Text = ex.Message; }
