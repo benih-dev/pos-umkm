@@ -1,0 +1,26 @@
+<UserControl
+    x:Class="PosUmkm.Views.ReportPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="26,22,26,24" Spacing="17">
+            <StackPanel Spacing="4">
+                <TextBlock Text="RINGKASAN PENJUALAN" Foreground="{StaticResource BrandBrush}" FontSize="11" FontWeight="Bold" CharacterSpacing="160"/>
+                <TextBlock Text="Laporan harian" Foreground="{StaticResource InkBrush}" FontSize="34" FontWeight="SemiBold"/>
+                <TextBlock Text="Pilih tanggal untuk melihat penjualan dan membuka kembali struk." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <CalendarDatePicker x:Name="ReportDate" Header="Tanggal laporan" Language="id-ID"/>
+            <Border Background="{StaticResource MintBrush}" CornerRadius="12" Padding="18">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="TotalLabel" Foreground="{StaticResource BrandBrush}" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ReportTotal" FontSize="31" FontWeight="Bold" Foreground="{StaticResource InkBrush}"/>
+                    <TextBlock x:Name="SaleCount" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="Produk terlaris" Foreground="{StaticResource InkBrush}" FontSize="20" FontWeight="SemiBold"/>
+            <StackPanel x:Name="Ranking" Spacing="7"/>
+            <TextBlock Text="Riwayat transaksi" Foreground="{StaticResource InkBrush}" FontSize="20" FontWeight="SemiBold"/>
+            <StackPanel x:Name="History" Spacing="7"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
