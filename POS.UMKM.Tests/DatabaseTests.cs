@@ -31,6 +31,25 @@ public sealed class DatabaseTests : IDisposable
     }
 
     [Fact]
+    public void SaleUsesTheItemsTotalAndChangeShownInPaymentSnapshot()
+    {
+        var db = Create();
+        var products = db.GetProducts();
+        List<CartItem> cart = [new(products[0], 2, 1_000)];
+        var snapshot = new CashierFlow().TryBeginPayment(cart, 500)!;
+        cart[0] = cart[0] with { Quantity = 3 };
+        cart.Add(new(products[1], 1));
+
+        const long cash = 40_000;
+        var sale = db.RecordSale(snapshot.Items, snapshot.Discount, cash, DateTimeOffset.Now, requireUnchangedPrices: true);
+
+        Assert.Equal(27_500, snapshot.Total);
+        Assert.Equal(snapshot.Total, sale.Total);
+        Assert.Equal(cash - snapshot.Total, sale.Change);
+        Assert.Equal(2, Assert.Single(db.GetSale(sale.Id)!.Lines).Quantity);
+    }
+
+    [Fact]
     public void RecordsCurrentPriceWhenCartContainsAnOlderPrice()
     {
         var db = Create();

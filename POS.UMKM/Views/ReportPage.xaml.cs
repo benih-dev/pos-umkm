@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using PosUmkm.Core.Services;
 using PosUmkm.Services;
@@ -9,29 +10,77 @@ public sealed partial class ReportPage : UserControl
 {
     private readonly DatabaseService database;
     private readonly DesktopServices desktop;
+    private DateOnly today;
 
     public ReportPage(DatabaseService database, DesktopServices desktop)
     {
         this.database = database;
         this.desktop = desktop;
         InitializeComponent();
-        ReportDate.MaxDate = DateTimeOffset.Now;
-        ReportDate.Date = DateTimeOffset.Now;
-        Render(DateOnly.FromDateTime(DateTime.Today));
+        var now = DateTimeOffset.Now;
+        today = DateOnly.FromDateTime(now.DateTime);
+        ReportDate.MaxDate = now;
+        ReportDate.Date = now;
+        Render(today);
         ReportDate.DateChanged += ChangeDate;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1);
+        Loaded += (_, _) =>
+        {
+            timer.Tick += CheckLocalDay;
+            timer.Start();
+        };
+        Unloaded += (_, _) =>
+        {
+            timer.Stop();
+            timer.Tick -= CheckLocalDay;
+        };
     }
 
     private async void ChangeDate(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
     {
-        var date = DateOnly.FromDateTime(args.NewDate?.DateTime ?? DateTime.Today);
+        var date = args.NewDate is { } selected ? DateOnly.FromDateTime(selected.DateTime) : today;
         try { Render(date); }
         catch (Exception ex) { await desktop.MessageAsync(XamlRoot, "Laporan tidak dapat dibuka", ex.Message); }
     }
 
+    private async void CheckLocalDay(DispatcherQueueTimer sender, object args)
+    {
+        var now = DateTimeOffset.Now;
+        var currentDay = DateOnly.FromDateTime(now.DateTime);
+        if (currentDay == today)
+            return;
+
+        var selected = ReportDate.Date is { } date ? DateOnly.FromDateTime(date.DateTime) : (DateOnly?)null;
+        var displayed = ReportDaySelection.AfterRollover(selected, today, currentDay);
+        bool followsToday = displayed != selected;
+        today = currentDay;
+        try
+        {
+            ReportDate.DateChanged -= ChangeDate;
+            try
+            {
+                ReportDate.MaxDate = now;
+                if (followsToday)
+                    ReportDate.Date = now;
+            }
+            finally { ReportDate.DateChanged += ChangeDate; }
+
+            if (followsToday)
+                Render(displayed);
+            else
+                SetTotalHeading(displayed);
+        }
+        catch (Exception ex) { await desktop.MessageAsync(XamlRoot, "Laporan tidak dapat dibuka", ex.Message); }
+    }
+
+    private void SetTotalHeading(DateOnly date) =>
+        TotalLabel.Text = date == today ? "Total penjualan hari ini" : "Total penjualan";
+
     private void Render(DateOnly date)
     {
         var report = database.GetReport(date);
-        TotalLabel.Text = date == DateOnly.FromDateTime(DateTime.Today) ? "Total penjualan hari ini" : "Total penjualan";
+        SetTotalHeading(date);
         ReportTotal.Text = Receipt.Rupiah(report.Total);
         SaleCount.Text = $"{report.Sales.Count} transaksi";
         Ranking.Children.Clear();

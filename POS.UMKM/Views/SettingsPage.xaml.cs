@@ -13,6 +13,7 @@ public sealed partial class SettingsPage : UserControl
     private readonly DesktopServices desktop;
     private readonly CashierViewModel cart;
     private byte[]? logo;
+    private long logoRenderGeneration;
 
     public SettingsPage(DatabaseService database, DesktopServices desktop, CashierViewModel cart)
     {
@@ -40,15 +41,21 @@ public sealed partial class SettingsPage : UserControl
 
     private async Task RenderLogoAsync()
     {
-        Logo.Source = logo is null ? null : await DesktopServices.ImageAsync(logo);
-        Logo.Visibility = Logo.Source is null ? Visibility.Collapsed : Visibility.Visible;
+        long generation = ++logoRenderGeneration;
+        var source = logo is null ? null : await DesktopServices.ImageAsync(logo);
+        if (generation != logoRenderGeneration)
+            return;
+
+        Logo.Source = source;
+        Logo.Visibility = source is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void ChooseLogo(object sender, RoutedEventArgs e) =>
         await RunAsync("Logo tidak dapat dibuka", async () =>
         {
+            long generation = logoRenderGeneration;
             var selected = await desktop.PickImageAsync();
-            if (selected is null)
+            if (selected is null || generation != logoRenderGeneration)
                 return;
             logo = selected;
             await RenderLogoAsync();
@@ -74,25 +81,26 @@ public sealed partial class SettingsPage : UserControl
         await RunAsync("Printer tidak dapat dicari", async () =>
         {
             var devices = await DesktopServices.FindPrintersAsync();
-            SetPrinters(database.GetSettings().PrinterId, devices.Select(device => new PrinterOption(device.Name, device.Id)).ToArray());
+            var selectedId = (PrinterChoice.SelectedItem as PrinterOption)?.Id;
+            SetPrinters(selectedId, devices.Select(device => new PrinterOption(device.Name, device.Id)).ToArray());
             PrinterStatus.Text = devices.Count == 0 ? "Tidak ada printer POS yang terdeteksi." : $"{devices.Count} printer POS terdeteksi.";
         });
         button.IsEnabled = true;
     }
 
-    private void SetPrinters(string? savedId, IReadOnlyList<PrinterOption> found)
+    private void SetPrinters(string? selectedId, IReadOnlyList<PrinterOption> found)
     {
         var options = new List<PrinterOption> { new("Tanpa printer (simpan struk)", null) };
         options.AddRange(found);
-        var saved = options.FirstOrDefault(option => option.Id == savedId);
-        if (saved is null)
+        var selected = options.FirstOrDefault(option => option.Id == selectedId);
+        if (selected is null)
         {
-            saved = new PrinterOption("Printer tersimpan (belum terdeteksi)", savedId);
-            options.Add(saved);
+            selected = new PrinterOption("Printer pilihan (belum terdeteksi)", selectedId);
+            options.Add(selected);
         }
         PrinterChoice.ItemsSource = options;
-        PrinterChoice.SelectedItem = saved;
-        PrinterStatus.Text = savedId is null ? "Belum ada printer yang dipilih." : "Printer sudah dipilih. Gunakan Cetak uji untuk memeriksa koneksi.";
+        PrinterChoice.SelectedItem = selected;
+        PrinterStatus.Text = selectedId is null ? "Belum ada printer yang dipilih." : "Printer sudah dipilih. Gunakan Cetak uji untuk memeriksa koneksi.";
     }
 
     private async void SavePrinter(object sender, RoutedEventArgs e) =>

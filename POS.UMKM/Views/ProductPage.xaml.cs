@@ -68,9 +68,20 @@ public sealed partial class ProductPage : UserControl
         var photoLabel = ViewUi.Text(product?.Photo is null ? "Belum ada foto" : "Foto tersimpan", 12, "MutedBrush");
         var error = ViewUi.Text("", 13, "MutedBrush");
         var photo = product?.Photo;
+        bool photoLoading = false;
 
-        var pick = ViewUi.Button("Pilih foto", async (_, _) =>
+        var pick = new Button { Content = "Pilih foto", MinHeight = 36 };
+        var remove = ViewUi.Button("Hapus foto", (_, _) => { photo = null; photoLabel.Text = "Belum ada foto"; });
+        var form = ViewUi.Stack(8, name, price, category, barcode, ViewUi.Row(pick, remove), photoLabel, error);
+        var dialog = DesktopServices.Dialog(XamlRoot, product is null ? "Tambah produk" : "Ubah produk",
+            new ScrollViewer { Content = form, MaxHeight = 470 }, "Simpan", "Batal");
+        pick.Click += async (_, _) =>
         {
+            if (photoLoading)
+                return;
+
+            photoLoading = true;
+            pick.IsEnabled = remove.IsEnabled = dialog.IsPrimaryButtonEnabled = false;
             try
             {
                 var bytes = await desktop.PickImageAsync();
@@ -82,13 +93,24 @@ public sealed partial class ProductPage : UserControl
                 error.Text = "";
             }
             catch (Exception ex) { error.Text = ex.Message; }
-        });
-        var remove = ViewUi.Button("Hapus foto", (_, _) => { photo = null; photoLabel.Text = "Belum ada foto"; });
-        var form = ViewUi.Stack(8, name, price, category, barcode, ViewUi.Row(pick, remove), photoLabel, error);
-        var dialog = DesktopServices.Dialog(XamlRoot, product is null ? "Tambah produk" : "Ubah produk",
-            new ScrollViewer { Content = form, MaxHeight = 470 }, "Simpan", "Batal");
+            finally
+            {
+                photoLoading = false;
+                pick.IsEnabled = remove.IsEnabled = dialog.IsPrimaryButtonEnabled = true;
+            }
+        };
+        dialog.Closing += (_, args) =>
+        {
+            if (photoLoading)
+                args.Cancel = true;
+        };
         dialog.PrimaryButtonClick += (_, args) =>
         {
+            if (photoLoading)
+            {
+                args.Cancel = true;
+                return;
+            }
             try
             {
                 database.SaveProduct(new Product(product?.Id ?? 0, name.Text, ViewUi.ReadMoney(price, "Harga"),

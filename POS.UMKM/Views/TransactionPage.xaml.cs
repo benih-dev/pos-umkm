@@ -16,19 +16,28 @@ public sealed partial class TransactionPage : UserControl
     private readonly DatabaseService database;
     private readonly DesktopServices desktop;
     private readonly CashierViewModel cart;
+    private readonly Func<TransactionPage, bool> ownsPage;
+    private readonly CashierFlow flow = new();
     private readonly List<ProductTile> tiles;
 
-    public TransactionPage(DatabaseService database, DesktopServices desktop, CashierViewModel cart)
+    public TransactionPage(DatabaseService database, DesktopServices desktop, CashierViewModel cart,
+        Func<TransactionPage, bool> ownsPage)
     {
         this.database = database;
         this.desktop = desktop;
         this.cart = cart;
+        this.ownsPage = ownsPage;
         var products = database.GetProducts();
         tiles = products.Select(p => new ProductTile(p)).ToList();
         cart.RefreshProducts(products);
         InitializeComponent();
         StoreName.Text = database.GetSettings().Name;
         Loaded += LoadPhotos;
+        Unloaded += (_, _) =>
+        {
+            flow.InvalidateScan();
+            RefreshScanAndPayButtons();
+        };
         RefreshProducts();
         RefreshCart();
     }
@@ -96,13 +105,33 @@ public sealed partial class TransactionPage : UserControl
 
     private async void ScanImage(object sender, RoutedEventArgs e)
     {
+        if (!IsLoaded || !ownsPage(this) || !flow.TryStartScan(out long token))
+            return;
+
+        RefreshScanAndPayButtons();
+        string? barcode;
         try
         {
-            var barcode = await desktop.ScanImageAsync();
-            if (barcode is not null)
-                AddByBarcode(barcode);
+            barcode = await desktop.ScanImageAsync();
         }
-        catch (Exception ex) { ShowSearchStatus(ex.Message); }
+        catch (Exception ex)
+        {
+            if (FinishImageScan(token))
+                ShowSearchStatus(ex.Message);
+            return;
+        }
+
+        if (FinishImageScan(token) && barcode is not null)
+            AddByBarcode(barcode);
+    }
+
+    private bool FinishImageScan(long token)
+    {
+        if (!flow.TryFinishScan(token) || !IsLoaded || !ownsPage(this))
+            return false;
+
+        RefreshScanAndPayButtons();
+        return true;
     }
 
     private void ShowSearchStatus(string text)
@@ -184,7 +213,14 @@ public sealed partial class TransactionPage : UserControl
         Subtotal.Text = Receipt.Rupiah(cart.Subtotal);
         Discount.Text = Receipt.Rupiah(cart.Discount);
         Total.Text = Receipt.Rupiah(cart.Total);
-        PayButton.IsEnabled = DiscountButton.IsEnabled = cart.Items.Count != 0;
+        DiscountButton.IsEnabled = cart.Items.Count != 0;
+        RefreshScanAndPayButtons();
+    }
+
+    private void RefreshScanAndPayButtons()
+    {
+        ScanImageButton.IsEnabled = !flow.IsScanPending && !flow.IsPaymentOpen;
+        PayButton.IsEnabled = ScanImageButton.IsEnabled && cart.Items.Count != 0;
     }
 
     private async void ChangeQuantity(int index, int change)
@@ -227,7 +263,21 @@ public sealed partial class TransactionPage : UserControl
 
     private async void Pay(object sender, RoutedEventArgs e)
     {
-        var total = cart.Total;
+        if (!IsLoaded || !ownsPage(this) || flow.TryBeginPayment(cart.Items, cart.Discount) is not { } payment)
+            return;
+
+        RefreshScanAndPayButtons();
+        try { await PayAsync(payment); }
+        finally
+        {
+            flow.EndPayment();
+            RefreshScanAndPayButtons();
+        }
+    }
+
+    private async Task PayAsync(PaymentSnapshot payment)
+    {
+        var total = payment.Total;
         var cash = ViewUi.Money("Uang tunai diterima (Rp)");
         var change = ViewUi.Text("—", 21, "BrandBrush", true);
         var error = ViewUi.Text("", 13, "MutedBrush");
@@ -250,7 +300,7 @@ public sealed partial class TransactionPage : UserControl
         {
             try
             {
-                sale = database.RecordSale(cart.Items, cart.Discount, ViewUi.ReadMoney(cash, "Uang tunai"),
+                sale = database.RecordSale(payment.Items, payment.Discount, ViewUi.ReadMoney(cash, "Uang tunai"),
                     DateTimeOffset.Now, requireUnchangedPrices: true);
             }
             catch (Exception ex) { args.Cancel = true; error.Text = ex.Message; }
