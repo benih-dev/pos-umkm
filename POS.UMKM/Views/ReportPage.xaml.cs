@@ -25,9 +25,16 @@ public sealed partial class ReportPage : UserControl
         ReportDate.DateChanged += ChangeDate;
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(1);
-        timer.Tick += CheckLocalDay;
-        Loaded += (_, _) => timer.Start();
-        Unloaded += (_, _) => timer.Stop();
+        Loaded += (_, _) =>
+        {
+            timer.Tick += CheckLocalDay;
+            timer.Start();
+        };
+        Unloaded += (_, _) =>
+        {
+            timer.Stop();
+            timer.Tick -= CheckLocalDay;
+        };
     }
 
     private async void ChangeDate(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
