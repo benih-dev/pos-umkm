@@ -13,6 +13,7 @@ public sealed partial class SettingsPage : UserControl
     private readonly DesktopServices desktop;
     private readonly CashierViewModel cart;
     private byte[]? logo;
+    private long logoRenderGeneration;
 
     public SettingsPage(DatabaseService database, DesktopServices desktop, CashierViewModel cart)
     {
@@ -40,15 +41,21 @@ public sealed partial class SettingsPage : UserControl
 
     private async Task RenderLogoAsync()
     {
-        Logo.Source = logo is null ? null : await DesktopServices.ImageAsync(logo);
-        Logo.Visibility = Logo.Source is null ? Visibility.Collapsed : Visibility.Visible;
+        long generation = ++logoRenderGeneration;
+        var source = logo is null ? null : await DesktopServices.ImageAsync(logo);
+        if (generation != logoRenderGeneration)
+            return;
+
+        Logo.Source = source;
+        Logo.Visibility = source is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void ChooseLogo(object sender, RoutedEventArgs e) =>
         await RunAsync("Logo tidak dapat dibuka", async () =>
         {
+            long generation = logoRenderGeneration;
             var selected = await desktop.PickImageAsync();
-            if (selected is null)
+            if (selected is null || generation != logoRenderGeneration)
                 return;
             logo = selected;
             await RenderLogoAsync();
