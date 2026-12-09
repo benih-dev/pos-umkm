@@ -16,19 +16,28 @@ public sealed partial class TransactionPage : UserControl
     private readonly DatabaseService database;
     private readonly DesktopServices desktop;
     private readonly CashierViewModel cart;
+    private readonly Func<TransactionPage, bool> ownsPage;
+    private readonly CashierFlow flow = new();
     private readonly List<ProductTile> tiles;
 
-    public TransactionPage(DatabaseService database, DesktopServices desktop, CashierViewModel cart)
+    public TransactionPage(DatabaseService database, DesktopServices desktop, CashierViewModel cart,
+        Func<TransactionPage, bool> ownsPage)
     {
         this.database = database;
         this.desktop = desktop;
         this.cart = cart;
+        this.ownsPage = ownsPage;
         var products = database.GetProducts();
         tiles = products.Select(p => new ProductTile(p)).ToList();
         cart.RefreshProducts(products);
         InitializeComponent();
         StoreName.Text = database.GetSettings().Name;
         Loaded += LoadPhotos;
+        Unloaded += (_, _) =>
+        {
+            flow.InvalidateScan();
+            ScanImageButton.IsEnabled = true;
+        };
         RefreshProducts();
         RefreshCart();
     }
@@ -96,13 +105,33 @@ public sealed partial class TransactionPage : UserControl
 
     private async void ScanImage(object sender, RoutedEventArgs e)
     {
+        if (!IsLoaded || !ownsPage(this) || !flow.TryStartScan(out long token))
+            return;
+
+        ScanImageButton.IsEnabled = false;
+        string? barcode;
         try
         {
-            var barcode = await desktop.ScanImageAsync();
-            if (barcode is not null)
-                AddByBarcode(barcode);
+            barcode = await desktop.ScanImageAsync();
         }
-        catch (Exception ex) { ShowSearchStatus(ex.Message); }
+        catch (Exception ex)
+        {
+            if (FinishImageScan(token))
+                ShowSearchStatus(ex.Message);
+            return;
+        }
+
+        if (FinishImageScan(token) && barcode is not null)
+            AddByBarcode(barcode);
+    }
+
+    private bool FinishImageScan(long token)
+    {
+        if (!flow.TryFinishScan(token) || !IsLoaded || !ownsPage(this))
+            return false;
+
+        ScanImageButton.IsEnabled = true;
+        return true;
     }
 
     private void ShowSearchStatus(string text)

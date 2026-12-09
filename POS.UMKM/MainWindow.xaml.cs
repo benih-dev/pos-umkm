@@ -60,7 +60,7 @@ public sealed partial class MainWindow : Window
         {
             PageHost.Content = Navigation.SelectedIndex switch
             {
-                0 => new TransactionPage(database, desktop, cart),
+                0 => new TransactionPage(database, desktop, cart, page => ReferenceEquals(PageHost.Content, page)),
                 1 => new ProductPage(database, desktop),
                 2 => new ReportPage(database, desktop),
                 3 => new SettingsPage(database, desktop, cart),
