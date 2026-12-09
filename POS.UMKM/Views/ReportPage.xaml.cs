@@ -60,7 +60,7 @@ public sealed partial class ReportPage : UserControl
         {
             var sale = database.GetSale(id);
             if (sale is not null)
-                await desktop.ShowReceiptAsync(XamlRoot, sale, database.GetSettings().PrinterId);
+                await desktop.ShowReceiptAsync(XamlRoot, sale, database.GetSettings());
         }
         catch (Exception ex) { await desktop.MessageAsync(XamlRoot, "Struk tidak dapat dibuka", ex.Message); }
     }

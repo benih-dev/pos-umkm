@@ -258,7 +258,7 @@ public sealed partial class TransactionPage : UserControl
         {
             cart.Clear();
             RefreshCart();
-            await desktop.ShowReceiptAsync(XamlRoot, sale, database.GetSettings().PrinterId);
+            await desktop.ShowReceiptAsync(XamlRoot, sale, database.GetSettings());
         }
     }
 

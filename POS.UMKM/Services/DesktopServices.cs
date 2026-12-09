@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using PosUmkm.Core.Models;
@@ -79,13 +80,28 @@ public sealed class DesktopServices(nint hwnd)
     public async Task<bool> ConfirmAsync(XamlRoot root, string title, string text, string accept) =>
         await Dialog(root, title, text, accept, "Batal").ShowAsync() == ContentDialogResult.Primary;
 
-    public async Task ShowReceiptAsync(XamlRoot root, Sale sale, string? printerId)
+    public async Task ShowReceiptAsync(XamlRoot root, Sale sale, ShopSettings settings)
     {
         string receipt = Receipt.Format(sale);
-        var preview = new TextBlock { Text = receipt, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap };
+        var preview = new StackPanel { Spacing = 10 };
+        var logo = settings.Logo;
+        if (logo is not null)
+        {
+            try
+            {
+                var image = new Image { Source = await ImageAsync(logo), MaxWidth = 128, MaxHeight = 64 };
+                AutomationProperties.SetName(image, "Logo toko");
+                preview.Children.Add(image);
+            }
+            catch (Exception)
+            {
+                logo = null;
+            }
+        }
+        preview.Children.Add(new TextBlock { Text = receipt, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap });
         var dialog = Dialog(root, $"Struk #{sale.Id}", new ScrollViewer { Content = preview, MaxHeight = 380 },
             "Simpan struk", "Tutup");
-        if (printerId is not null)
+        if (settings.PrinterId is not null)
             dialog.SecondaryButtonText = "Cetak";
         var choice = await dialog.ShowAsync();
         try
@@ -93,7 +109,7 @@ public sealed class DesktopServices(nint hwnd)
             if (choice == ContentDialogResult.Primary)
                 await SaveReceiptAsync(sale.Id, receipt);
             else if (choice == ContentDialogResult.Secondary)
-                await PrintAsync(printerId!, receipt);
+                await PrintAsync(settings.PrinterId!, receipt, logo);
         }
         catch (Exception ex)
         {
@@ -111,7 +127,7 @@ public sealed class DesktopServices(nint hwnd)
     public static async Task<DeviceInformationCollection> FindPrintersAsync() =>
         await DeviceInformation.FindAllAsync(PosPrinter.GetDeviceSelector());
 
-    public static async Task PrintAsync(string printerId, string text)
+    public static async Task PrintAsync(string printerId, string text, byte[]? logo = null)
     {
         using var printer = await PosPrinter.FromIdAsync(printerId);
         if (printer is null)
@@ -119,7 +135,18 @@ public sealed class DesktopServices(nint hwnd)
         using var claimed = await printer.ClaimPrinterAsync();
         if (claimed is null || !await claimed.EnableAsync() || claimed.Receipt is null)
             throw new InvalidOperationException("Printer struk tidak tersedia.");
-        var job = claimed.Receipt.CreateJob();
+        var station = claimed.Receipt;
+        var job = station.CreateJob();
+        using var stream = logo is not null && printer.Capabilities.Receipt.IsBitmapSupported && station.LineWidth > 0
+            ? new Windows.Storage.Streams.InMemoryRandomAccessStream() : null;
+        if (stream is not null)
+        {
+            await stream.WriteAsync(logo!.AsBuffer());
+            stream.Seek(0);
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            var frame = await decoder.GetFrameAsync(0);
+            job.PrintBitmap(frame, PosPrinterAlignment.Center, Math.Max(1u, station.LineWidth / 2));
+        }
         job.Print(text.Replace("\r\n", "\n").Replace("\n", "\r\n"));
         if (!await job.ExecuteAsync())
             throw new InvalidOperationException("Printer gagal menjalankan pekerjaan cetak.");
