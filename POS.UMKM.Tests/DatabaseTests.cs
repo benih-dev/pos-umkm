@@ -29,6 +29,46 @@ public sealed class DatabaseTests : IDisposable
     }
 
     [Fact]
+    public void RecordsCurrentPriceWhenCartContainsAnOlderPrice()
+    {
+        var db = Create();
+        var cached = db.GetProducts()[0];
+        db.SaveProduct(cached with { Price = 18_000 });
+
+        var sale = db.RecordSale([new(cached, 2, 1_000)], 500, 40_000, DateTimeOffset.Now);
+
+        Assert.Equal(18_000, Assert.Single(sale.Lines).UnitPrice);
+        Assert.Equal(33_500, db.GetSale(sale.Id)!.Total);
+        Assert.Equal(6_500, sale.Change);
+    }
+
+    [Fact]
+    public void RejectsPriceChangesWhenTheCustomerHasAlreadySeenTheTotal()
+    {
+        var db = Create();
+        var cached = db.GetProducts()[0];
+        db.SaveProduct(cached with { Price = 18_000 });
+        var time = DateTimeOffset.Now;
+
+        Assert.Throws<InvalidOperationException>(() =>
+            db.RecordSale([new(cached, 1)], 0, 50_000, time, requireUnchangedPrices: true));
+        Assert.Empty(db.GetReport(DateOnly.FromDateTime(time.DateTime)).Sales);
+    }
+
+    [Fact]
+    public void RejectsDeletedCartProductWithoutRecordingAnyPartOfTheSale()
+    {
+        var db = Create();
+        var products = db.GetProducts();
+        db.DeleteProduct(products[1].Id);
+        var time = DateTimeOffset.Now;
+
+        Assert.Throws<InvalidOperationException>(() =>
+            db.RecordSale([new(products[0], 1), new(products[1], 1)], 0, 50_000, time));
+        Assert.Empty(db.GetReport(DateOnly.FromDateTime(time.DateTime)).Sales);
+    }
+
+    [Fact]
     public void RestoresProductsSettingsAndSalesAndRejectsUnrelatedDatabase()
     {
         var db = Create();
@@ -37,7 +77,7 @@ public sealed class DatabaseTests : IDisposable
         var product = db.GetProducts()[0];
         db.SaveSettings(new ShopSettings("Toko Baru", [1, 2], "printer"));
         db.SaveProduct(product with { Price = 42_000, Photo = [3, 4] });
-        var sale = db.RecordSale([new(product, 1)], 0, 20_000, DateTimeOffset.Now);
+        var sale = db.RecordSale([new(product, 1)], 0, 50_000, DateTimeOffset.Now);
         db.Backup(backup);
         db.DeleteProduct(product.Id);
         db.SaveSettings(new ShopSettings("Hilang"));

@@ -122,12 +122,26 @@ public sealed class DatabaseService(string path)
         command.ExecuteNonQuery();
     }
 
-    public Sale RecordSale(IReadOnlyList<CartItem> items, long discount, long cash, DateTimeOffset soldAt)
+    public Sale RecordSale(IReadOnlyList<CartItem> items, long discount, long cash, DateTimeOffset soldAt,
+        bool requireUnchangedPrices = false)
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
         using var settings = Command(db, tx, "SELECT name FROM settings WHERE id=1");
-        var sale = Checkout.Create(items, discount, cash, (string)settings.ExecuteScalar()!, soldAt);
+        using var catalog = Command(db, tx, "SELECT name, price FROM products WHERE id=$id", ("$id", 0L));
+        var currentItems = new List<CartItem>(items.Count);
+        foreach (var item in items)
+        {
+            catalog.Parameters["$id"].Value = item.Product.Id;
+            using var reader = catalog.ExecuteReader();
+            if (!reader.Read())
+                throw new InvalidOperationException($"{item.Product.Name} sudah dihapus. Tutup pembayaran dan buka kembali Kasir untuk memperbarui keranjang.");
+            long price = reader.GetInt64(1);
+            if (requireUnchangedPrices && item.Product.Price != price)
+                throw new InvalidOperationException($"Harga {item.Product.Name} berubah. Tutup pembayaran dan buka kembali Kasir untuk memeriksa total baru.");
+            currentItems.Add(item with { Product = item.Product with { Name = reader.GetString(0), Price = price } });
+        }
+        var sale = Checkout.Create(currentItems, discount, cash, (string)settings.ExecuteScalar()!, soldAt);
         using var insert = Command(db, tx, """
             INSERT INTO sales (sold_at, sale_day, shop_name, cart_discount, total, cash)
                 VALUES ($time, $day, $shop, $discount, $total, $cash) RETURNING id
@@ -141,7 +155,7 @@ public sealed class DatabaseService(string path)
             using var command = Command(db, tx, """
                 INSERT INTO sale_lines (sale_id, product_id, name, quantity, unit_price, unit_discount)
                     VALUES ($sale, $product, $name, $qty, $price, $discount)
-                """, ("$sale", id), ("$product", items[i].Product.Id), ("$name", line.Name),
+                """, ("$sale", id), ("$product", currentItems[i].Product.Id), ("$name", line.Name),
                 ("$qty", line.Quantity), ("$price", line.UnitPrice), ("$discount", line.DiscountPerUnit));
             command.ExecuteNonQuery();
         }

@@ -232,7 +232,8 @@ public sealed partial class TransactionPage : UserControl
         {
             try
             {
-                sale = database.RecordSale(cart.Items, cart.Discount, ViewUi.ReadMoney(cash, "Uang tunai"), DateTimeOffset.Now);
+                sale = database.RecordSale(cart.Items, cart.Discount, ViewUi.ReadMoney(cash, "Uang tunai"),
+                    DateTimeOffset.Now, requireUnchangedPrices: true);
             }
             catch (Exception ex) { args.Cancel = true; error.Text = ex.Message; }
         };
