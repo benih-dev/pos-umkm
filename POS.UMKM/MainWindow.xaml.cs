@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using PosUmkm.Core.Services;
@@ -19,10 +21,24 @@ public sealed partial class MainWindow : Window
         this.database = database;
         InitializeComponent();
         Title = "POS UMKM";
-        AppWindow.Resize(new SizeInt32(1260, 790));
-        desktop = new DesktopServices(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        SizeToWorkArea(hwnd);
+        desktop = new DesktopServices(hwnd);
         Root.Loaded += Start;
     }
+
+    private void SizeToWorkArea(nint hwnd)
+    {
+        double scale = Math.Max(GetDpiForWindow(hwnd), 96u) / 96.0;
+        var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        int width = Math.Min((int)Math.Round(1260 * scale), work.Width);
+        int height = Math.Min((int)Math.Round(790 * scale), work.Height);
+        AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2,
+            work.Y + (work.Height - height) / 2, width, height));
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint GetDpiForWindow(nint hwnd);
 
     private async void Start(object sender, RoutedEventArgs e)
     {

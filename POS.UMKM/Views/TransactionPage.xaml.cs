@@ -55,6 +55,21 @@ public sealed partial class TransactionPage : UserControl
         catch (Exception) { return null; }
     }
 
+    private void ResizePage(object sender, SizeChangedEventArgs e)
+    {
+        bool compact = e.NewSize.Width < 650;
+        PageLayout.Padding = new Thickness(compact ? 16 : 26, 22, compact ? 16 : 26, 24);
+        CashierLayout.ColumnSpacing = compact ? 10 : 18;
+        CartColumn.Width = new GridLength(Math.Clamp(e.NewSize.Width * 0.36, 230, 330));
+    }
+
+    private void ResizeSearch(object sender, SizeChangedEventArgs e)
+    {
+        bool compact = e.NewSize.Width < 310;
+        Grid.SetColumn(ScanImageButton, compact ? 0 : 1);
+        Grid.SetRow(ScanImageButton, compact ? 1 : 0);
+    }
+
     private void Filter(object sender, TextChangedEventArgs e)
     {
         SearchStatus.Visibility = Visibility.Collapsed;
